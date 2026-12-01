@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+
+<body>
+
+    <h2>WebSocket Test</h2>
+
+    <input
+        type="text"
+        id="question"
+        placeholder="Type your question"
+    >
+
+    <button onclick="sendQuestion()">
+        Send
+    </button>
+
+    <p id="answer"></p>
+
+
+    <script>
+
+        const socket =
+            new WebSocket(
+                "ws://127.0.0.1:8000/ws"
+            );
+
+
+        socket.onopen = function() {
+
+            console.log(
+                "WebSocket connected"
+            );
+
+        };
+
+
+        socket.onmessage = function(event) {
+
+            console.log(
+                "Received:",
+                event.data
+            );
+
+            document.getElementById(
+                "answer"
+            ).innerText = event.data;
+
+        };
+
+
+        socket.onerror = function(error) {
+
+            console.log(
+                "WebSocket error:",
+                error
+            );
+
+        };
+
+
+        socket.onclose = function() {
+
+            console.log(
+                "WebSocket disconnected"
+            );
+
+        };
+
+
+        function sendQuestion() {
+
+            const question =
+                document.getElementById(
+                    "question"
+                ).value;
+
+            socket.send(question);
+
+        }
+
+    </script>
+
+</body>
+
+</html>

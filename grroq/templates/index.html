@@ -1,0 +1,799 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>AI Assistant</title>
+
+    <link rel="stylesheet"
+          href="/static/style.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+</head>
+
+
+<body>
+
+<div class="container">
+
+
+    <!-- ==================================================
+         HEADER
+         ================================================== -->
+
+    <div class="header">
+
+        <h1>AI Assistant</h1>
+
+        <p>
+            Ask questions about weather or your uploaded PDFs.
+        </p>
+
+    </div>
+
+
+    <!-- ==================================================
+         PDF SECTION
+         ================================================== -->
+
+    <div class="pdf-section">
+
+        <div class="pdf-header">
+
+            <h3>Uploaded PDFs</h3>
+
+            <button
+                class="add-pdf-btn"
+                onclick="choosePDFs()">
+
+                + Add PDFs
+
+            </button>
+
+        </div>
+
+
+        <!-- Hidden file input -->
+
+        <input
+            type="file"
+            id="pdfFile"
+            accept=".pdf"
+            multiple
+            hidden
+            onchange="showSelectedPDFs()"
+        >
+
+
+        <!-- Uploaded PDF list -->
+
+        <div
+            id="pdfList"
+            class="pdf-list">
+        </div>
+
+
+        <!-- Upload button -->
+
+        <button
+            id="uploadButton"
+            class="upload-btn"
+            onclick="uploadPDFs()"
+            style="display:none;">
+
+            Upload PDFs
+
+        </button>
+
+
+        <!-- Upload status -->
+
+        <p id="uploadStatus"></p>
+
+    </div>
+
+
+    <!-- ==================================================
+         CHAT BOX
+         ================================================== -->
+
+    <div
+        id="chatBox"
+        class="chatBox">
+    </div>
+
+
+    <!-- ==================================================
+         INPUT AREA
+         ================================================== -->
+
+    <div class="inputArea">
+
+        <button
+            class="plus-btn"
+            onclick="choosePDFs()">
+
+            +
+
+        </button>
+
+
+        <input
+            type="text"
+            id="question"
+            placeholder="Ask anything..."
+        >
+
+
+        <button
+            class="send-btn"
+            onclick="askAI()">
+
+            ↑
+
+        </button>
+
+    </div>
+
+</div>
+
+
+<script>
+
+
+// ==========================================================
+// PDF FILE MANAGEMENT
+// ==========================================================
+
+let selectedFiles = [];
+
+let uploadedFiles = new Set();
+
+
+// ==========================================================
+// CHOOSE PDF FILES
+// ==========================================================
+
+function choosePDFs() {
+
+    document
+        .getElementById("pdfFile")
+        .click();
+
+}
+
+
+// ==========================================================
+// RENDER PDF LIST
+// ==========================================================
+
+function renderPDFList() {
+
+    const pdfList =
+        document.getElementById("pdfList");
+
+
+    const uploadButton =
+        document.getElementById("uploadButton");
+
+
+    pdfList.innerHTML = "";
+
+
+    selectedFiles.forEach(
+        (file, index) => {
+
+            const card =
+                document.createElement("div");
+
+
+            card.className =
+                "pdf-card";
+
+
+            card.innerHTML = `
+
+                <div class="pdf-icon">
+                    📄
+                </div>
+
+                <div class="pdf-info">
+
+                    <div class="pdf-name">
+                        ${file.name}
+                    </div>
+
+                    <div class="pdf-type">
+                        PDF
+                    </div>
+
+                </div>
+
+                <button
+                    class="remove-pdf"
+                    onclick="removePDF(${index})">
+
+                    ×
+
+                </button>
+
+            `;
+
+
+            pdfList.appendChild(card);
+
+        }
+    );
+
+
+    if (
+        selectedFiles.length > 0
+    ) {
+
+        uploadButton.style.display =
+            "block";
+
+    }
+    else {
+
+        uploadButton.style.display =
+            "none";
+
+    }
+
+}
+
+
+// ==========================================================
+// SHOW SELECTED PDFs
+// ==========================================================
+
+function showSelectedPDFs() {
+
+    const fileInput =
+        document.getElementById("pdfFile");
+
+
+    for (
+        const file of fileInput.files
+    ) {
+
+        // Check PDF
+
+        if (
+            !file.name
+                .toLowerCase()
+                .endsWith(".pdf")
+        ) {
+
+            alert(
+                file.name +
+                " is not a PDF file."
+            );
+
+            continue;
+
+        }
+
+
+        // Avoid duplicate files
+
+        const alreadyExists =
+            selectedFiles.some(
+                existingFile =>
+                    existingFile.name === file.name &&
+                    existingFile.size === file.size
+            );
+
+
+        if (!alreadyExists) {
+
+            selectedFiles.push(
+                file
+            );
+
+        }
+
+    }
+
+
+    renderPDFList();
+
+}
+
+
+// ==========================================================
+// REMOVE PDF
+// ==========================================================
+
+async function removePDF(index) {
+
+    const file =
+        selectedFiles[index];
+
+
+    if (!file) {
+
+        return;
+
+    }
+
+
+    // ------------------------------------------------------
+    // PDF selected but not uploaded
+    // ------------------------------------------------------
+
+    if (
+        !uploadedFiles.has(
+            file.name
+        )
+    ) {
+
+        selectedFiles.splice(
+            index,
+            1
+        );
+
+
+        renderPDFList();
+
+        return;
+
+    }
+
+
+    // ------------------------------------------------------
+    // PDF already uploaded
+    // ------------------------------------------------------
+
+    try {
+
+        const response =
+            await fetch(
+                `/delete/${encodeURIComponent(file.name)}`,
+                {
+                    method: "DELETE"
+                }
+            );
+
+
+        const data =
+            await response.json();
+
+
+        if (!data.success) {
+
+            alert(
+                data.message
+            );
+
+            return;
+
+        }
+
+
+        uploadedFiles.delete(
+            file.name
+        );
+
+
+        selectedFiles.splice(
+            index,
+            1
+        );
+
+
+        renderPDFList();
+
+
+        document
+            .getElementById("uploadStatus")
+            .innerText =
+                data.message;
+
+
+        console.log(
+            "RAG:",
+            data.rag
+        );
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "Delete error:",
+            error
+        );
+
+
+        document
+            .getElementById("uploadStatus")
+            .innerText =
+                "Delete Error: " +
+                error.message;
+
+    }
+
+}
+
+
+// ==========================================================
+// UPLOAD PDFs
+// ==========================================================
+
+async function uploadPDFs() {
+
+    const uploadStatus =
+        document.getElementById(
+            "uploadStatus"
+        );
+
+
+    if (
+        selectedFiles.length === 0
+    ) {
+
+        uploadStatus.innerText =
+            "Please select at least one PDF.";
+
+        return;
+
+    }
+
+
+    const formData =
+        new FormData();
+
+
+    // Add PDFs that are not already uploaded
+
+    selectedFiles.forEach(
+        file => {
+
+            if (
+                !uploadedFiles.has(
+                    file.name
+                )
+            ) {
+
+                formData.append(
+                    "files",
+                    file
+                );
+
+            }
+
+        }
+    );
+
+
+    uploadStatus.innerText =
+        "Uploading and processing PDFs...";
+
+
+    try {
+
+        const response =
+            await fetch(
+                "/upload",
+                {
+                    method: "POST",
+                    body: formData
+                }
+            );
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                "HTTP Error: " +
+                response.status
+            );
+
+        }
+
+
+        const data =
+            await response.json();
+
+
+        if (data.success) {
+
+            selectedFiles.forEach(
+                file => {
+
+                    uploadedFiles.add(
+                        file.name
+                    );
+
+                }
+            );
+
+        }
+
+
+        uploadStatus.innerText =
+            data.message;
+
+    }
+
+    catch (error) {
+
+        uploadStatus.innerText =
+            "Upload Error: " +
+            error.message;
+
+    }
+
+}
+
+
+// ==========================================================
+// PDF CITATION HANDLING
+// ==========================================================
+//
+// Citation links are generated by the Python backend from
+// real PDF-tool metadata. The frontend MUST NOT parse and
+// rebuild those citations because doing that can corrupt
+// filenames, especially when Markdown/table formatting is used.
+//
+// This section only styles links that already point to /pdf/.
+// ==========================================================
+
+function configurePDFLinks(container) {
+
+    const pdfLinks =
+        container.querySelectorAll(
+            'a[href^="/pdf/"]'
+        );
+
+    pdfLinks.forEach(
+        function(link) {
+
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.classList.add("pdf-citation");
+            link.style.cursor = "pointer";
+            link.style.textDecoration = "underline";
+
+        }
+    );
+
+}
+
+
+// ==========================================================
+// WEBSOCKET
+// ==========================================================
+
+const socket =
+    new WebSocket(
+        "ws://127.0.0.1:8000/ws"
+    );
+
+
+// ==========================================================
+// WEBSOCKET OPEN
+// ==========================================================
+
+socket.onopen =
+    function() {
+
+        console.log(
+            "WebSocket connected"
+        );
+
+    };
+
+
+// ==========================================================
+// RECEIVE AI ANSWER
+// ==========================================================
+
+socket.onmessage =
+    function(event) {
+
+        const answer =
+            event.data;
+
+        const chatBox =
+            document.getElementById("chatBox");
+
+        const loading =
+            document.getElementById("loading");
+
+        if (loading) {
+            loading.remove();
+        }
+
+        const botMessage =
+            document.createElement("div");
+
+        botMessage.className =
+            "bot-message";
+
+        // The backend has already created the correct
+        // Markdown links using the real filename and page.
+        // Do not parse/rewrite citations here.
+        botMessage.innerHTML =
+            marked.parse(answer);
+
+        configurePDFLinks(
+            botMessage
+        );
+
+        chatBox.appendChild(
+            botMessage
+        );
+
+        chatBox.scrollTop =
+            chatBox.scrollHeight;
+
+    };
+
+
+// ==========================================================
+// WEBSOCKET ERROR
+// ==========================================================
+
+socket.onerror =
+    function(error) {
+
+        console.log(
+            "WebSocket error:",
+            error
+        );
+
+    };
+
+
+// ==========================================================
+// WEBSOCKET CLOSE
+// ==========================================================
+
+socket.onclose =
+    function() {
+
+        console.log(
+            "WebSocket disconnected"
+        );
+
+    };
+
+
+// ==========================================================
+// ASK AI
+// ==========================================================
+
+function askAI() {
+
+    const questionInput =
+        document.getElementById(
+            "question"
+        );
+
+
+    const question =
+        questionInput.value;
+
+
+    const chatBox =
+        document.getElementById(
+            "chatBox"
+        );
+
+
+    if (
+        !question.trim()
+    ) {
+
+        return;
+
+    }
+
+
+    // ==================================================
+    // USER MESSAGE
+    // ==================================================
+
+    const userMessage =
+        document.createElement(
+            "div"
+        );
+
+
+    userMessage.className =
+        "user-message";
+
+
+    userMessage.innerText =
+        question;
+
+
+    chatBox.appendChild(
+        userMessage
+    );
+
+
+    // ==================================================
+    // LOADING MESSAGE
+    // ==================================================
+
+    const loading =
+        document.createElement(
+            "div"
+        );
+
+
+    loading.id =
+        "loading";
+
+
+    loading.className =
+        "bot-message";
+
+
+    loading.innerText =
+        "Thinking...";
+
+
+    chatBox.appendChild(
+        loading
+    );
+
+
+    // ==================================================
+    // SEND QUESTION
+    // ==================================================
+
+    socket.send(
+        question
+    );
+
+
+    questionInput.value =
+        "";
+
+
+    chatBox.scrollTop =
+        chatBox.scrollHeight;
+
+}
+
+
+// ==========================================================
+// ENTER KEY
+// ==========================================================
+
+document
+    .getElementById("question")
+    .addEventListener(
+        "keydown",
+        function(event) {
+
+            if (
+                event.key === "Enter"
+            ) {
+
+                askAI();
+
+            }
+
+        }
+    );
+
+
+</script>
+
+
+</body>
+
+</html>
